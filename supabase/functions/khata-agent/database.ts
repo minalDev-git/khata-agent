@@ -1,0 +1,128 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type {
+  Customer,
+  CustomerBalanceResult,
+  ShopContext,
+} from "../../utils/types.ts";
+
+/**
+ * Resolve or provision the authenticated owner's single shop.
+ */
+export async function resolveShop(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<ShopContext> {
+  if (!userId) {
+    throw new Error("Authenticated user ID is required.");
+  }
+
+  const { data: shop, error } = await supabase
+    .from("shops")
+    .select("id, owner_id")
+    .eq("owner_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Shop lookup failed:", error.message);
+    throw new Error("Could not resolve the user's shop.");
+  }
+
+  if (shop) {
+    return { userId, shopId: shop.id };
+  }
+
+  const { data: createdShop, error: createError } = await supabase
+    .from("shops")
+    .insert({ owner_id: userId, name: "My Shop" })
+    .select("id, owner_id")
+    .single();
+
+  if (createError || !createdShop) {
+    console.error("Shop creation failed:", createError?.message);
+    throw new Error(
+      "Could not create a shop for this account. Check the shops table permissions and try again.",
+    );
+  }
+
+  return { userId, shopId: createdShop.id };
+}
+
+/** List customers belonging to the authenticated owner's shop. */
+export async function listCustomers(
+  supabase: SupabaseClient,
+  shopId: string,
+): Promise<Customer[]> {
+  if (!shopId) {
+    throw new Error("Shop ID is required.");
+  }
+
+  const { data, error } = await supabase
+    .from("customers")
+    .select("id, shop_id, name, phone, notes, created_at")
+    .eq("shop_id", shopId)
+    .order("name", { ascending: true });
+
+  if (error) {
+    console.error("Customer retrieval failed:", error.message);
+    throw new Error("Could not retrieve customers.");
+  }
+
+  return data ?? [];
+}
+export async function getCustomerBalance(
+  supabase: SupabaseClient,
+  shopId: string,
+  customerName: string,
+): Promise<CustomerBalanceResult | null> {
+  // 1. Find the customer within the shop.
+  const { data: customer, error: customerError } = await supabase
+    .from("customers")
+    .select("id, shop_id, name, phone, notes")
+    .eq("shop_id", shopId)
+    .ilike("name", customerName.trim())
+    .maybeSingle();
+
+  if (customerError) {
+    throw new Error(`Failed to find customer: ${customerError.message}`);
+  }
+
+  if (!customer) {
+    return null;
+  }
+
+  // 2. Retrieve the calculated balance.
+  const { data: balanceRecord, error: balanceError } = await supabase
+    .from("customer_balances")
+    .select("*")
+    .eq("shop_id", shopId)
+    .eq("customer_id", customer.id)
+    .maybeSingle();
+
+  if (balanceError) {
+    throw new Error(
+      `Failed to retrieve customer balance: ${balanceError.message}`,
+    );
+  }
+
+  // 3. Retrieve the customer's ledger history.
+  const { data: transactions, error: transactionError } = await supabase
+    .from("ledger_entries")
+    .select(
+      "id, kind, amount, description, entry_date, source, confidence, needs_review",
+    )
+    .eq("shop_id", shopId)
+    .eq("customer_id", customer.id)
+    .order("entry_date", { ascending: false });
+
+  if (transactionError) {
+    throw new Error(
+      `Failed to retrieve transaction history: ${transactionError.message}`,
+    );
+  }
+
+  return {
+    customer,
+    balance: Number(balanceRecord?.balance ?? 0),
+    transactions: transactions ?? [],
+  };
+}

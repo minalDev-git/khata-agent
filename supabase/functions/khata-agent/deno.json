@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "@supabase/functions-js": "jsr:@supabase/functions-js@^2",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "@supabase/server": "npm:@supabase/server@^1",
+    "@langchain/core": "npm:@langchain/core@1.5.1",
+    "@langchain/google-genai": "npm:@langchain/google-genai@2.3.7",
+    "@langchain/langgraph": "npm:@langchain/langgraph@1.7.5",
+    "zod": "npm:zod@4.6.7"
+  }
+}
