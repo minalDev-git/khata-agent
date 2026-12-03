@@ -1,8 +1,7 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { corsHeaders } from "../_shared/cors.ts";
-
-import { approveProposalInputSchema } from "./schemas.ts";
+import { handleProposalAction } from "./proposals.ts";
 import { listCustomers, resolveShop } from "./database.ts";
 
 function isCustomerListRequest(input: string): boolean {
@@ -319,56 +318,16 @@ const handler = withSupabase(
       }
 
       // ----------------------------------
-      // ACTION 2: APPROVE A SERVER-STORED PROPOSAL
+      // ACTION 2: APPROVE OR REJECT A PROPOSAL
       // ----------------------------------
-      if (body.action === "approve_proposal") {
-        const parsed = approveProposalInputSchema.safeParse({
-          proposalId: "proposalId" in body ? body.proposalId : undefined,
-        });
-
-        if (!parsed.success) {
-          return Response.json(
-            {
-              error: "A valid proposalId is required.",
-              details: parsed.error.issues,
-            },
-            {
-              status: 400,
-              headers: corsHeaders,
-            },
-          );
-        }
-
-        // The RPC reads the stored proposal itself. No entry values from the
-        // request body are trusted or accepted.
-        const { data: approval, error: approvalError } = await ctx.supabase.rpc(
-          "approve_ledger_proposal",
-          { p_proposal_id: parsed.data.proposalId },
-        );
-
-        if (approvalError) {
-          console.error("Proposal approval failed:", approvalError);
-          const status = approvalError.code === "P0002" ? 404 : 500;
-          return Response.json(
-            {
-              error: approvalError.code === "P0002"
-                ? "Proposal not found, already processed, or not owned by this account."
-                : "Could not approve the ledger proposal.",
-            },
-            { status, headers: corsHeaders },
-          );
-        }
-
-        return Response.json(
-          {
-            action: "approve_proposal",
-            success: true,
-            message: "Approved transactions recorded successfully.",
-            approval,
-          },
-          {
-            headers: corsHeaders,
-          },
+      if (
+        body.action === "approve_proposal" ||
+        body.action === "reject_proposal"
+      ) {
+        return await handleProposalAction(
+          body.action,
+          "proposalId" in body ? body.proposalId : undefined,
+          ctx.supabase,
         );
       }
 
