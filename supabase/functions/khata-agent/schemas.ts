@@ -16,6 +16,23 @@ export const LedgerExtractionSchema = z.object({
   clarification: z.string().nullable(),
 });
 
+// Gemini-compatible schema for structured extraction.
+// Avoid nullable fields because they can produce an
+// incompatible JSON schema for Gemini's API.
+export const GeminiLedgerExtractionSchema = z.object({
+  entries: z.array(
+    z.object({
+      kind: z.enum(["credit_given", "payment_received"]),
+      customer_name: z.string(),
+      amount: z.number(),
+      description: z.string().optional(),
+      entry_date: z.string().optional(),
+    }),
+  ),
+  requires_confirmation: z.boolean(),
+  clarification: z.string().optional(),
+});
+
 // Valid ISO date
 const isoDateSchema = z.string().refine((value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -69,7 +86,7 @@ export const RequestIntentSchema = z.object({
     "ledger_entry",
     "general",
   ]),
-  customer_name: z.string().nullable(),
+  customer_name: z.string().optional(),
 });
 
 export type RequestIntent = z.infer<

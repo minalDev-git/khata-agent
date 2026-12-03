@@ -3,7 +3,11 @@ import { z } from "zod";
 
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 
-import { LedgerExtractionSchema, RequestIntentSchema } from "./schemas.ts";
+import {
+  GeminiLedgerExtractionSchema,
+  LedgerExtractionSchema,
+  RequestIntentSchema,
+} from "./schemas.ts";
 import { validateExtraction } from "./nodes/validate.ts";
 
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
@@ -74,7 +78,7 @@ async function extractLedgerEntries(
 ) {
   try {
     const structuredModel = createGeminiModel().withStructuredOutput(
-      LedgerExtractionSchema,
+      GeminiLedgerExtractionSchema,
     );
 
     const result = await structuredModel.invoke([
@@ -88,8 +92,30 @@ async function extractLedgerEntries(
       },
     ]);
 
+    // Convert Gemini's optional fields into the nullable
+    // fields expected by our application.
+    const extraction = LedgerExtractionSchema.parse({
+      entries: result.entries.map((entry) => ({
+        ...entry,
+        description:
+          !entry.description || entry.description.toLowerCase() === "null"
+            ? null
+            : entry.description,
+        entry_date: !entry.entry_date ||
+            entry.entry_date.toLowerCase() === "null" ||
+            entry.entry_date.trim() === ""
+          ? null
+          : entry.entry_date,
+      })),
+      requires_confirmation: result.requires_confirmation,
+      clarification: !result.clarification ||
+          result.clarification.toLowerCase() === "null"
+        ? null
+        : result.clarification,
+    });
+
     return {
-      extraction: result,
+      extraction,
       error: null,
     };
   } catch (error) {
@@ -126,8 +152,10 @@ export async function classifyUserIntent(
     .replace(/\s+/g, " ")
     .trim();
   const asksForCustomerList =
-    /\b(all|every)\b.*\bcustomers?\b/.test(normalizedInput) ||
-    /\b(show|list|display|view)\b.*\bcustomers?\b/.test(normalizedInput) ||
+    /\b(all|every)\b.*\bcustomers\b(?!['’])/.test(normalizedInput) ||
+    /\b(show|list|display|view)\b.*\bcustomers\b(?!['’])/.test(
+      normalizedInput,
+    ) ||
     /\bcustomer list\b/.test(normalizedInput);
 
   if (asksForCustomerList) {

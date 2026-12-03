@@ -2,10 +2,7 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { corsHeaders } from "../_shared/cors.ts";
 
-import {
-  approveProposalInputSchema,
-  recordEntriesInputSchema,
-} from "./schemas.ts";
+import { approveProposalInputSchema } from "./schemas.ts";
 import { listCustomers, resolveShop } from "./database.ts";
 
 function isCustomerListRequest(input: string): boolean {
@@ -15,9 +12,11 @@ function isCustomerListRequest(input: string): boolean {
     .replace(/\s+/g, " ")
     .trim();
 
-  return /\b(all|every)\b.*\bcustomers?\b/.test(normalized) ||
-    /\b(show|list|display|view)\b.*\bcustomers?\b/.test(normalized) ||
-    /\bcustomer list\b/.test(normalized);
+  return (
+    /\b(all|every)\b.*\bcustomers\b(?!['’])/.test(normalized) ||
+    /\b(show|list|display|view)\b.*\bcustomers\b(?!['’])/.test(normalized) ||
+    /\bcustomer list\b/.test(normalized)
+  );
 }
 
 const handler = withSupabase(
@@ -135,128 +134,103 @@ const handler = withSupabase(
         }
 
         // ----------------------------------
-        // ROUTE 2: CUSTOMER BALANCE / HISTORY
-        // ----------------------------------
-        if (intent.intent === "customer_balance") {
-          if (!intent.customer_name?.trim()) {
-            return Response.json(
-              {
-                action: "prepare",
-                intent: intent.intent,
-                success: false,
-                message:
-                  "Which customer's balance or history would you like to see?",
-              },
-              {
-                headers: corsHeaders,
-              },
-            );
-          }
-
-          const { getCustomerBalance } = await import("./tools.ts");
-          const result = await getCustomerBalance(
-            ctx.supabase,
-            shopId,
-            intent.customer_name.trim(),
-          );
-
-          return Response.json(
-            {
-              action: "prepare",
-              intent: intent.intent,
-              success: true,
-              data: result,
-            },
-            {
-              headers: corsHeaders,
-            },
-          );
-        }
-
-        // ----------------------------------
-        // ROUTE 3: NEW LEDGER TRANSACTION
+        // ROUTE 2: LEDGER ENTRY PREPARATION
         // ----------------------------------
         if (intent.intent === "ledger_entry") {
           const { runKhataGraph } = await import("./graph.ts");
+
+          // Extract and validate transactions.
           const result = await runKhataGraph(userInput);
 
-          if (!result.validation?.valid || !result.validation.entries.length) {
+          if (!result.extraction || !result.validation) {
             return Response.json(
               {
                 action: "prepare",
                 intent: intent.intent,
                 success: false,
+                message: result.error ??
+                  "Could not extract the transaction details. Please try again.",
+              },
+              { headers: corsHeaders },
+            );
+          }
+
+          if (!result.validation.valid) {
+            return Response.json(
+              {
+                action: "prepare",
+                intent: intent.intent,
+                success: false,
+                message: result.validation.clarification ??
+                  "Please correct the transaction details.",
+                errors: result.validation.errors,
                 extraction: result.extraction,
-                validation: result.validation,
-                error: result.error,
               },
-              { status: 422, headers: corsHeaders },
+              { headers: corsHeaders },
             );
           }
 
-          const parsedEntries = recordEntriesInputSchema.safeParse({
-            entries: result.validation.entries,
-          });
+          // Match extracted customer names against this shop's customers.
+          const customers = await listCustomers(ctx.supabase, shopId);
 
-          if (!parsedEntries.success) {
+          const normalizeName = (name: string) =>
+            name.trim().toLocaleLowerCase();
+
+          const customerByName = new Map(
+            customers.map((customer) => [
+              normalizeName(customer.name),
+              customer,
+            ]),
+          );
+
+          const unresolvedNames = [
+            ...new Set(
+              result.validation.entries
+                .filter(
+                  (entry) =>
+                    !customerByName.has(
+                      normalizeName(entry.customer_name),
+                    ),
+                )
+                .map((entry) => entry.customer_name),
+            ),
+          ];
+
+          if (unresolvedNames.length > 0) {
             return Response.json(
               {
                 action: "prepare",
                 intent: intent.intent,
                 success: false,
-                message: "The extracted entries contain invalid details.",
-                details: parsedEntries.error.issues,
+                message: `These customers were not found: ${
+                  unresolvedNames.join(", ")
+                }. Please check the customer names or add the customers first.`,
+                unresolved_customers: unresolvedNames,
+                extraction: result.extraction,
               },
-              { status: 422, headers: corsHeaders },
+              { headers: corsHeaders },
             );
           }
 
-          // Resolve every extracted name to a customer in this shop before
-          // saving a proposal. The proposal will hold immutable customer IDs.
-          const customers = await listCustomers(ctx.supabase, shopId);
-          const pendingEntries = [];
-          const unresolvedCustomers = new Set<string>();
+          // Convert extracted entries into database-ready proposal entries.
+          const pendingEntries = result.validation.entries.map((entry) => {
+            const customer = customerByName.get(
+              normalizeName(entry.customer_name),
+            )!;
 
-          for (const entry of parsedEntries.data.entries) {
-            const matches = customers.filter((customer) =>
-              customer.name.trim().toLocaleLowerCase() ===
-                entry.customer_name.toLocaleLowerCase()
-            );
-
-            if (matches.length !== 1) {
-              unresolvedCustomers.add(entry.customer_name);
-              continue;
-            }
-
-            pendingEntries.push({
-              customer_id: matches[0].id,
-              customer_name: matches[0].name,
+            return {
+              customer_id: customer.id,
               kind: entry.kind,
               amount: entry.amount,
-              description: entry.description ?? null,
-              entry_date: entry.entry_date ?? null,
-            });
-          }
+              description: entry.description,
+              entry_date: entry.entry_date,
+            };
+          });
 
-          if (unresolvedCustomers.size > 0) {
-            return Response.json(
-              {
-                action: "prepare",
-                intent: intent.intent,
-                success: false,
-                message:
-                  "Some extracted names do not match a customer in this shop. Review or add those customers, then try again.",
-                unresolvedCustomers: [...unresolvedCustomers],
-                extraction: result.extraction,
-                validation: result.validation,
-              },
-              { status: 422, headers: corsHeaders },
-            );
-          }
-
-          // Only the Edge Function's service-role client may create proposals;
-          // browser clients can read their proposals but cannot forge one.
-          const { data: proposal, error: proposalError } = await ctx.supabaseAdmin
+          // Store the proposal using the server-side service-role client.
+          // This does NOT insert anything into ledger_entries.
+          const { data: proposal, error: proposalError } = await ctx
+            .supabaseAdmin
             .from("ledger_proposals")
             .insert({
               shop_id: shopId,
@@ -269,7 +243,16 @@ const handler = withSupabase(
 
           if (proposalError || !proposal) {
             console.error("Proposal creation failed:", proposalError);
-            throw new Error("Could not save the ledger proposal.");
+
+            return Response.json(
+              {
+                action: "prepare",
+                intent: intent.intent,
+                success: false,
+                message: "Could not prepare the transaction for approval.",
+              },
+              { status: 500, headers: corsHeaders },
+            );
           }
 
           return Response.json(
@@ -277,12 +260,33 @@ const handler = withSupabase(
               action: "prepare",
               intent: intent.intent,
               success: true,
-              userId: user.id,
+              message:
+                "Your transactions have been prepared. Please review and approve them before they are added to your ledger.",
               proposalId: proposal.id,
               entries: pendingEntries,
               extraction: result.extraction,
-              validation: result.validation,
-              error: result.error,
+            },
+            { headers: corsHeaders },
+          );
+        }
+
+        // ----------------------------------
+        // ROUTE 2: CONVERSATIONAL AGENT
+        // ----------------------------------
+
+        // If the request is about a customer's balance but no name
+        // was identified, ask the user for clarification.
+        if (
+          intent.intent === "customer_balance" &&
+          !intent.customer_name?.trim()
+        ) {
+          return Response.json(
+            {
+              action: "prepare",
+              intent: intent.intent,
+              success: false,
+              message:
+                "Which customer's balance or transaction history would you like to see?",
             },
             {
               headers: corsHeaders,
@@ -290,18 +294,25 @@ const handler = withSupabase(
           );
         }
 
-        // ----------------------------------
-        // ROUTE 4: GENERAL / UNKNOWN REQUEST
-        // ----------------------------------
+        // Use the LangGraph agent for customer-balance questions
+        // and general conversational requests.
+        const { runKhataAgent } = await import("./graph.ts");
+
+        const result = await runKhataAgent(
+          userInput,
+          ctx.supabase,
+          shopId,
+        );
+
         return Response.json(
           {
             action: "prepare",
-            intent: "general",
-            success: true,
-            message:
-              "I can help you manage customers, check outstanding balances, view transaction history, and prepare ledger entries.",
+            intent: intent.intent,
+            success: result.success,
+            message: result.response,
           },
           {
+            status: result.success ? 200 : 500,
             headers: corsHeaders,
           },
         );
