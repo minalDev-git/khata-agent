@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Store,
   Users,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,13 @@ const NAV_ITEMS = [
     icon: Users,
     end: false,
   },
+  {
+    to: "/settings",
+    label: "Settings",
+    description: "Shop profile & details",
+    icon: Settings,
+    end: false,
+  },
 ];
 
 const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
@@ -57,11 +65,17 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   "/agent": {
     title: "Khata Agent",
-    subtitle: "Type transactions naturally, review AI proposals, and approve to record.",
+    subtitle:
+      "Type transactions naturally, review AI proposals, and approve to record.",
   },
   "/customers": {
     title: "Customer Directory",
-    subtitle: "Manage active and archived customers and inspect their balances.",
+    subtitle:
+      "Manage active and archived customers and inspect their balances.",
+  },
+  "/settings": {
+    title: "Shop Settings",
+    subtitle: "Manage your shop profile and business information.",
   },
 };
 
@@ -155,7 +169,10 @@ export default function AppShell({
                 </div>
 
                 {item.to === "/agent" && pendingCount > 0 && (
-                  <Badge variant="warning" className="ml-2 px-1.5 py-0 text-[11px]">
+                  <Badge
+                    variant="warning"
+                    className="ml-2 px-1.5 py-0 text-[11px]"
+                  >
                     {pendingCount}
                   </Badge>
                 )}

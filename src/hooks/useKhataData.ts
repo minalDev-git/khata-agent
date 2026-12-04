@@ -4,6 +4,8 @@ import {
   fetchLedgerEntries,
   fetchLedgerProposals,
   fetchShopProfile,
+  createShopProfile,
+  updateShopProfile,
 } from "@/lib/dashboardApi";
 import {
   approveProposal,
@@ -32,6 +34,43 @@ export function useShopProfile() {
     queryKey: khataKeys.shop(),
     queryFn: fetchShopProfile,
     staleTime: 60_000,
+  });
+}
+
+export function useUpdateShopProfile() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      shopId,
+      updates,
+    }: {
+      shopId: string;
+      updates: {
+        name: string;
+        owner_name: string | null;
+        phone: string | null;
+      };
+    }) => updateShopProfile(shopId, updates),
+
+    onSuccess: (updatedShop) => {
+      queryClient.setQueryData(khataKeys.shop(), updatedShop);
+      queryClient.invalidateQueries({
+        queryKey: khataKeys.shop(),
+      });
+    },
+  });
+}
+
+export function useCreateShopProfile() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: createShopProfile,
+    onSuccess: (createdShop) => {
+      queryClient.setQueryData(khataKeys.shop(), createdShop);
+      queryClient.invalidateQueries({ queryKey: khataKeys.shop() });
+    },
   });
 }
 

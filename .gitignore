@@ -33,3 +33,6 @@ server/.env
 
 .branches/
 .temp/
+
+brag-output-2026-12-04-200210/
+chrome-headless-shell

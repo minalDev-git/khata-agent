@@ -10,6 +10,7 @@ import AppShell from "@/layouts/AppShell";
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const AgentPage = lazy(() => import("@/pages/AgentPage"));
 const CustomersPage = lazy(() => import("@/pages/CustomersPage"));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,13 +47,22 @@ function AuthenticatedApp() {
   }
 
   return (
-    <AppShell userEmail={session.user.email ?? "Shop Owner"} onSignOut={signOut}>
+    <AppShell
+      userEmail={session.user.email ?? "Shop Owner"}
+      onSignOut={signOut}
+    >
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/agent" element={<AgentPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
+          <Route
+            path="/settings"
+            element={
+              <SettingsPage userEmail={session.user.email ?? "Shop Owner"} />
+            }
+          />
         </Routes>
       </Suspense>
     </AppShell>
