@@ -43,3 +43,19 @@ export type ValidationResult = {
     requires_confirmation: true;
     clarification: string | null;
 };
+
+export interface CustomerInput {
+    name: string;
+    phone?: string | null;
+    notes?: string | null;
+}
+
+export interface CustomerRecord {
+    id: string;
+    shop_id: string;
+    name: string;
+    phone: string | null;
+    notes: string | null;
+    created_at: string;
+    archived_at: string | null;
+}

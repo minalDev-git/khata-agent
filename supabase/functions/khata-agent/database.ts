@@ -60,6 +60,7 @@ export async function listCustomers(
     .from("customers")
     .select("id, shop_id, name, phone, notes, created_at")
     .eq("shop_id", shopId)
+    .is("archived_at", null)
     .order("name", { ascending: true });
 
   if (error) {
@@ -79,6 +80,7 @@ export async function getCustomerBalance(
     .from("customers")
     .select("id, shop_id, name, phone, notes")
     .eq("shop_id", shopId)
+    .is("archived_at", null)
     .ilike("name", customerName.trim())
     .maybeSingle();
 

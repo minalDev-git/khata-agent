@@ -92,3 +92,26 @@ export const RequestIntentSchema = z.object({
 export type RequestIntent = z.infer<
   typeof RequestIntentSchema
 >;
+
+// Customer names cannot be empty.
+// Names, phone numbers, and notes have reasonable length limits.
+// Update, archive, and restore operations require valid customer UUIDs.
+// Invalid requests are rejected before reaching the database.
+const customerFields = {
+  name: z.string().trim().min(1, "Customer name is required.").max(100),
+  phone: z.string().trim().max(32).nullable().optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+};
+
+export const createCustomerInputSchema = z.object({
+  ...customerFields,
+});
+
+export const updateCustomerInputSchema = z.object({
+  customerId: z.string().uuid(),
+  ...customerFields,
+});
+
+export const customerIdInputSchema = z.object({
+  customerId: z.string().uuid(),
+});

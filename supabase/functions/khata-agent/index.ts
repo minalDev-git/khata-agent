@@ -3,6 +3,7 @@ import { withSupabase } from "@supabase/server";
 import { corsHeaders } from "../_shared/cors.ts";
 import { handleProposalAction } from "./proposals.ts";
 import { listCustomers, resolveShop } from "./database.ts";
+import { handleCustomerAction } from "./customerActions.ts";
 
 function isCustomerListRequest(input: string): boolean {
   const normalized = input
@@ -68,7 +69,31 @@ const handler = withSupabase(
       }
 
       // ----------------------------------
-      // ACTION 1: ROUTE USER REQUEST
+      // ACTION 1: CUSTOMER MANAGEMENT
+      // ----------------------------------
+      if (
+        body.action === "list_customers" ||
+        body.action === "create_customer" ||
+        body.action === "update_customer" ||
+        body.action === "archive_customer" ||
+        body.action === "restore_customer"
+      ) {
+        // Resolve the authenticated user's shop.
+        const { shopId } = await resolveShop(
+          ctx.supabase,
+          user.id,
+        );
+
+        return await handleCustomerAction(
+          body.action,
+          body,
+          ctx.supabase,
+          shopId,
+        );
+      }
+
+      // ----------------------------------
+      // ACTION 2: ROUTE USER REQUEST
       // ----------------------------------
       if (body.action === "prepare") {
         if (
