@@ -1,1 +1,113 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Exact color palette from Stitch project "Khata Agent Dashboard" (12028760814529499544) */
+:root {
+  --background: #f8faf9;
+  --foreground: #181d1a;
+  --card: #ffffff;
+  --card-foreground: #181d1a;
+  --popover: #ffffff;
+  --popover-foreground: #181d1a;
+  --primary: #005f49;
+  --primary-container: #0d7a5f;
+  --primary-foreground: #ffffff;
+  --secondary: #dae1de;
+  --secondary-foreground: #1e3a32;
+  --muted: #eff3f1;
+  --muted-foreground: #5a6b65;
+  --accent: #f0f5f0;
+  --accent-foreground: #181d1a;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #dce3e0;
+  --input: #dce3e0;
+  --ring: #0d7a5f;
+  --radius: 0.625rem;
+
+  /* Stitch surface & semantic extensions */
+  --surface: #ffffff;
+  --surface-bright: #f6faf6;
+  --surface-container-low: #f0f5f0;
+  --surface-container: #ebefeb;
+  --surface-container-high: #e5e9e5;
+  --surface-container-highest: #dfe4df;
+  --on-surface: #181d1a;
+  --on-surface-variant: #3e4944;
+  --outline: #6e7a74;
+  --outline-variant: #bdc9c2;
+  --udhaar-receivable: #b45309;
+  --udhaar-surface: #fffbeb;
+  --udhaar-border: #fde68a;
+  --payment-settled: #047857;
+  --payment-surface: #ecfdf5;
+  --payment-border: #a7f3d0;
+  --error-surface: #fef2f2;
+  --error-border: #fecaca;
+  --info: #0369a1;
+  --info-surface: #f0f9ff;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-container: var(--primary-container);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-bright: var(--surface-bright);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-udhaar-receivable: var(--udhaar-receivable);
+  --color-udhaar-surface: var(--udhaar-surface);
+  --color-udhaar-border: var(--udhaar-border);
+  --color-payment-settled: var(--payment-settled);
+  --color-payment-surface: var(--payment-surface);
+  --color-payment-border: var(--payment-border);
+  --color-error-surface: var(--error-surface);
+  --color-error-border: var(--error-border);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

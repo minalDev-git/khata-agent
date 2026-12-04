@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
+import {
+  addDefaultTransactionDate,
+  getPakistanToday,
+} from "../lib/khataAgent";
 
 type ProposalEntry = {
   customer_id: string;
@@ -150,7 +154,7 @@ export default function AgentTest() {
         },
         body: {
           action: "prepare",
-          userInput: input,
+          userInput: addDefaultTransactionDate(input),
         },
       });
 
@@ -219,7 +223,9 @@ export default function AgentTest() {
                   ? "Credit given"
                   : "Payment received"}{" "}
                 — PKR {entry.amount.toLocaleString()}
-                {entry.entry_date ? ` · ${entry.entry_date}` : " · Today"}
+                {entry.entry_date
+                  ? ` · ${entry.entry_date}`
+                  : ` · ${getPakistanToday()} (default)`}
                 {entry.description ? ` · ${entry.description}` : ""}
               </li>
             ))}

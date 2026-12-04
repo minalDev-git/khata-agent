@@ -1,47 +1,42 @@
-import { useEffect, useState } from "react";
-import { supabase } from "./lib/supabase";
-import Auth from "./components/Auth";
-import AgentTest from "./components/AgentTest";
-import { testKhataAgent } from "./testKhataAgent";
-import Customers from "./components/Customers";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "sonner";
+import { Loader2 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import Auth from "@/components/Auth";
+import AppShell from "@/layouts/AppShell";
 
-function App() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [session, setSession] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<"agent" | "customers">("agent");
+const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
+const AgentPage = lazy(() => import("@/pages/AgentPage"));
+const CustomersPage = lazy(() => import("@/pages/CustomersPage"));
 
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        console.error(error);
-      }
+function PageLoader() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-muted-foreground">
+      <Loader2 className="size-5 animate-spin text-primary" />
+    </div>
+  );
+}
 
-      setSession(data.session);
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  async function signOut() {
-    const { error } = await supabase.auth.signOut();
-
-    if (error) {
-      console.error("Sign out error:", error);
-    }
-  }
+function AuthenticatedApp() {
+  const { session, loading, signOut } = useAuth();
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        Loading...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-sm">Loading your Khata...</p>
       </div>
     );
   }
@@ -49,48 +44,28 @@ function App() {
   if (!session) {
     return <Auth />;
   }
+
   return (
-    <>
-      <div>
-        <div className="flex items-center justify-between border-b p-4">
-          <p className="text-sm">Signed in as {session.user.email}</p>
-
-          <button onClick={signOut} className="rounded-md border px-4 py-2">
-            Sign out
-          </button>
-          <button onClick={() => testKhataAgent()}>Test Khata Agent</button>
-        </div>
-
-        <div className="border-b bg-white">
-          <div className="mx-auto flex max-w-5xl gap-4 px-6">
-            <button
-              onClick={() => setActiveView("agent")}
-              className={`border-b-2 px-4 py-3 text-sm font-medium ${
-                activeView === "agent"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              Khata Agent
-            </button>
-
-            <button
-              onClick={() => setActiveView("customers")}
-              className={`border-b-2 px-4 py-3 text-sm font-medium ${
-                activeView === "customers"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-gray-500 hover:text-gray-900"
-              }`}
-            >
-              Customers
-            </button>
-          </div>
-        </div>
-
-        {activeView === "agent" ? <AgentTest /> : <Customers />}
-      </div>
-    </>
+    <AppShell userEmail={session.user.email ?? "Shop Owner"} onSignOut={signOut}>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/agent" element={<AgentPage />} />
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </AppShell>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthenticatedApp />
+        <Toaster position="top-right" richColors closeButton />
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}
