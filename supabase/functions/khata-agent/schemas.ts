@@ -86,6 +86,7 @@ export const RequestIntentSchema = z.object({
     "customer_outstanding",
     "recent_payments",
     "ledger_entry",
+    "reminder",
     "general",
   ]),
   customer_name: z.string().optional(),
