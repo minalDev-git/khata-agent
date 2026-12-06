@@ -2,7 +2,13 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { corsHeaders } from "../_shared/cors.ts";
 import { handleProposalAction } from "./proposals.ts";
-import { listCustomers, resolveShop } from "./database.ts";
+import {
+  listCustomers,
+  listCustomersWithPayments,
+  listOutstandingBalances,
+  resolveShop,
+} from "./database.ts";
+import { matchCustomerMention } from "./customerMatch.ts";
 import { handleCustomerAction } from "./customerActions.ts";
 
 function isCustomerListRequest(input: string): boolean {
@@ -156,7 +162,51 @@ const handler = withSupabase(
             },
           );
         }
+        // ----------------------------------
+        // ROUTE 2: CUSTOMERS WITH OUTSTANDING BALANCES
+        // ----------------------------------
+        if (intent.intent === "customer_outstanding") {
+          const customers = await listOutstandingBalances(
+            ctx.supabase,
+            shopId,
+          );
 
+          return Response.json(
+            {
+              action: "prepare",
+              intent: intent.intent,
+              success: true,
+              message: customers.length > 0
+                ? "Yeh customers abhi udhaar dete hain:"
+                : "Filhal kisi customer ka udhaar baqi nahi hai.",
+              data: customers,
+            },
+            { headers: corsHeaders },
+          );
+        }
+
+        // ----------------------------------
+        // ROUTE 3: CUSTOMERS WHO HAVE MADE PAYMENTS
+        // ----------------------------------
+        if (intent.intent === "recent_payments") {
+          const customers = await listCustomersWithPayments(
+            ctx.supabase,
+            shopId,
+          );
+
+          return Response.json(
+            {
+              action: "prepare",
+              intent: intent.intent,
+              success: true,
+              message: customers.length > 0
+                ? "Yeh customers ab tak adaigi kar chuke hain:"
+                : "Abhi kisi customer ki adaigi record nahi hui.",
+              data: customers,
+            },
+            { headers: corsHeaders },
+          );
+        }
         // ----------------------------------
         // ROUTE 2: LEDGER ENTRY PREPARATION
         // ----------------------------------
@@ -172,8 +222,8 @@ const handler = withSupabase(
                 action: "prepare",
                 intent: intent.intent,
                 success: false,
-                message: result.error ??
-                  "Could not extract the transaction details. Please try again.",
+                message:
+                  "Len-den ki tafseel samajh nahi aayi. Meherbani karke dobara wazeh alfaaz mein likhein.",
               },
               { headers: corsHeaders },
             );
@@ -185,9 +235,8 @@ const handler = withSupabase(
                 action: "prepare",
                 intent: intent.intent,
                 success: false,
-                message: result.validation.clarification ??
-                  "Please correct the transaction details.",
-                errors: result.validation.errors,
+                message:
+                  "Len-den ki tafseel samajhne mein mushkil hui. Customer ka naam, raqam aur yeh ke maal udhaar diya ya paise wasool huay, wazeh kar dein.",
                 extraction: result.extraction,
               },
               { headers: corsHeaders },
@@ -197,28 +246,45 @@ const handler = withSupabase(
           // Match extracted customer names against this shop's customers.
           const customers = await listCustomers(ctx.supabase, shopId);
 
-          const normalizeName = (name: string) =>
-            name.trim().toLocaleLowerCase();
-
-          const customerByName = new Map(
-            customers.map((customer) => [
-              normalizeName(customer.name),
-              customer,
-            ]),
-          );
-
+          const matches = result.validation.entries.map((entry) => ({
+            entry,
+            ...matchCustomerMention(entry.customer_name, customers),
+          }));
           const unresolvedNames = [
             ...new Set(
-              result.validation.entries
-                .filter(
-                  (entry) =>
-                    !customerByName.has(
-                      normalizeName(entry.customer_name),
-                    ),
+              matches
+                .filter(({ customer, matches: candidates }) =>
+                  !customer && !candidates.length
                 )
-                .map((entry) => entry.customer_name),
+                .map(({ entry }) => entry.customer_name),
             ),
           ];
+          const ambiguousMatches = matches.filter(
+            ({ customer, matches: candidates }) =>
+              !customer && candidates.length > 1,
+          );
+
+          if (ambiguousMatches.length > 0) {
+            const options = [
+              ...new Set(
+                ambiguousMatches.flatMap(({ matches: candidates }) =>
+                  candidates.map(({ name }) => name)
+                ),
+              ),
+            ];
+            return Response.json(
+              {
+                action: "prepare",
+                intent: intent.intent,
+                success: false,
+                message: `In naamon mein se sahi customer kaun hai: ${
+                  options.join(", ")
+                }?`,
+                unresolved_customers: options,
+              },
+              { headers: corsHeaders },
+            );
+          }
 
           if (unresolvedNames.length > 0) {
             return Response.json(
@@ -226,9 +292,9 @@ const handler = withSupabase(
                 action: "prepare",
                 intent: intent.intent,
                 success: false,
-                message: `These customers were not found: ${
+                message: `Yeh customer record mein nahi mila: ${
                   unresolvedNames.join(", ")
-                }. Please check the customer names or add the customers first.`,
+                }. Naam jaanch lein ya pehle customer ka record banayein.`,
                 unresolved_customers: unresolvedNames,
                 extraction: result.extraction,
               },
@@ -237,10 +303,10 @@ const handler = withSupabase(
           }
 
           // Convert extracted entries into database-ready proposal entries.
-          const pendingEntries = result.validation.entries.map((entry) => {
-            const customer = customerByName.get(
-              normalizeName(entry.customer_name),
-            )!;
+          const pendingEntries = matches.map(({ entry, customer }) => {
+            if (!customer) {
+              throw new Error("Customer match missing after validation.");
+            }
 
             return {
               customer_id: customer.id,
@@ -273,7 +339,8 @@ const handler = withSupabase(
                 action: "prepare",
                 intent: intent.intent,
                 success: false,
-                message: "Could not prepare the transaction for approval.",
+                message:
+                  "Len-den manzoori ke liye tayyar nahi ho saka. Dobara koshish karein.",
               },
               { status: 500, headers: corsHeaders },
             );
@@ -285,7 +352,7 @@ const handler = withSupabase(
               intent: intent.intent,
               success: true,
               message:
-                "Your transactions have been prepared. Please review and approve them before they are added to your ledger.",
+                "Len-den ki tajweez tayyar hai. Ledger mein shamil karne se pehle dekh kar manzoor karein.",
               proposalId: proposal.id,
               entries: pendingEntries,
               extraction: result.extraction,
@@ -310,7 +377,7 @@ const handler = withSupabase(
               intent: intent.intent,
               success: false,
               message:
-                "Which customer's balance or transaction history would you like to see?",
+                "Aap kis customer ka baqaya ya len-den ki tafseel dekhna chahte hain?",
             },
             {
               headers: corsHeaders,

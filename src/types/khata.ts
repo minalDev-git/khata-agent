@@ -63,14 +63,39 @@ export interface LedgerProposalRow {
   rejected_by: string | null;
 }
 
+export interface OutstandingCustomer {
+  customer_id: string;
+  name: string;
+  balance: number;
+  total_credit: number;
+  total_paid: number;
+}
+
+export interface CustomerWithPayments {
+  customer_id: string;
+  name: string;
+  balance: number;
+  total_paid: number;
+  last_payment_date: string | null;
+}
+
 export interface AgentPrepareResponse {
   action?: string;
-  intent?: "customer_list" | "ledger_entry" | "customer_balance" | "general";
+  intent?:
+    | "customer_list"
+    | "customer_balance"
+    | "customer_outstanding"
+    | "recent_payments"
+    | "ledger_entry"
+    | "general";
   success: boolean;
   message?: string;
   proposalId?: string;
   entries?: ProposalEntry[];
-  data?: CustomerRecord[];
+  data?:
+    | CustomerRecord[]
+    | OutstandingCustomer[]
+    | CustomerWithPayments[];
   errors?: string[];
   unresolved_customers?: string[];
   error?: string;

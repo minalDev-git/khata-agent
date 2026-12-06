@@ -4,6 +4,7 @@ import type {
   CustomerBalanceResult,
   ShopContext,
 } from "../../utils/types.ts";
+import { matchCustomerMention } from "./customerMatch.ts";
 
 /**
  * Resolve or provision the authenticated owner's single shop.
@@ -74,23 +75,18 @@ export async function getCustomerBalance(
   supabase: SupabaseClient,
   shopId: string,
   customerName: string,
-): Promise<CustomerBalanceResult | null> {
-  // 1. Find the customer within the shop.
-  const { data: customer, error: customerError } = await supabase
-    .from("customers")
-    .select("id, shop_id, name, phone, notes")
-    .eq("shop_id", shopId)
-    .is("archived_at", null)
-    .ilike("name", customerName.trim())
-    .maybeSingle();
-
-  if (customerError) {
-    throw new Error(`Failed to find customer: ${customerError.message}`);
+): Promise<
+  CustomerBalanceResult | { ambiguous: true; matches: string[] } | null
+> {
+  // Match casual mentions (for example "Faisal bhai") to the saved shop name.
+  const customers = await listCustomers(supabase, shopId);
+  const match = matchCustomerMention(customerName, customers);
+  if (!match.customer) {
+    return match.matches.length
+      ? { ambiguous: true, matches: match.matches.map(({ name }) => name) }
+      : null;
   }
-
-  if (!customer) {
-    return null;
-  }
+  const customer = match.customer;
 
   // 2. Retrieve the calculated balance.
   const { data: balanceRecord, error: balanceError } = await supabase
@@ -127,4 +123,40 @@ export async function getCustomerBalance(
     balance: Number(balanceRecord?.balance ?? 0),
     transactions: transactions ?? [],
   };
+}
+
+/** Return only customers who still owe money (positive balance). */
+export async function listOutstandingBalances(
+  supabase: SupabaseClient,
+  shopId: string,
+) {
+  const { data, error } = await supabase
+    .from("customer_balances")
+    .select("customer_id, name, balance, total_credit, total_paid")
+    .eq("shop_id", shopId)
+    .gt("balance", 0)
+    .order("balance", { ascending: false });
+
+  if (error) throw new Error(`Could not retrieve outstanding balances: ${error.message}`);
+  return (data ?? []).map((row) => ({ ...row, balance: Number(row.balance) }));
+}
+
+/** Return only customers with a recorded payment and their current balance. */
+export async function listCustomersWithPayments(
+  supabase: SupabaseClient,
+  shopId: string,
+) {
+  const { data, error } = await supabase
+    .from("customer_balances")
+    .select("customer_id, name, balance, total_paid, last_payment_date")
+    .eq("shop_id", shopId)
+    .gt("total_paid", 0)
+    .order("last_payment_date", { ascending: false });
+
+  if (error) throw new Error(`Could not retrieve payment history: ${error.message}`);
+  return (data ?? []).map((row) => ({
+    ...row,
+    balance: Number(row.balance),
+    total_paid: Number(row.total_paid),
+  }));
 }

@@ -158,11 +158,28 @@ export async function classifyUserIntent(
     ) ||
     /\bcustomer list\b/.test(normalizedInput);
 
+  const asksForOutstanding =
+    /\bkin\b/.test(normalizedInput) &&
+    /\b(logo|logon|log)\b/.test(normalizedInput) &&
+    /\b(udhaar|baqaya|baqi|qarz)\b/.test(normalizedInput);
+  const asksForPayments =
+    /\bkin\b/.test(normalizedInput) &&
+    /\b(logo|logon|log)\b/.test(normalizedInput) &&
+    /\b(paise|paisa|adaigi|wapas|wapis|payment)\b/.test(normalizedInput);
+
   if (asksForCustomerList) {
     return {
       intent: "customer_list" as const,
       customer_name: null,
     };
+  }
+
+  if (asksForOutstanding) {
+    return { intent: "customer_outstanding" as const, customer_name: null };
+  }
+
+  if (asksForPayments) {
+    return { intent: "recent_payments" as const, customer_name: null };
   }
 
   const intentModel = createGeminiModel().withStructuredOutput(
@@ -226,12 +243,9 @@ function createAgentGraph(
   // Create tools using the authenticated shop context.
   const allTools = createKhataTools(supabase, shopId);
 
-  // Only expose read-only tools for now.
-  // record_entries will be integrated after proposal
-  // persistence is connected to the agent.
-  const agentTools = allTools.filter(
-    (agentTool) => agentTool.name !== "record_entries",
-  );
+  // Keep the conversation agent read-only. Ledger proposals are prepared
+  // through the dedicated extraction and owner-approval flow.
+  const agentTools = allTools.filter((agentTool) => agentTool.name !== "record_entries");
 
   // Bind tools to Gemini.
   const modelWithTools = createGeminiModel().bindTools(
@@ -343,7 +357,7 @@ export async function runKhataAgent(
 
     return {
       success: false,
-      response: "I couldn't complete your request. Please try again.",
+      response: "Maazrat, abhi aapki darkhwast poori nahi ho saki. Meherbani karke dobara koshish karein.",
       error: error instanceof Error
         ? error.message
         : "Unknown agent execution error.",

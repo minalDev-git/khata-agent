@@ -40,7 +40,12 @@ import {
   useProcessLedgerMessage,
   useRejectProposal,
 } from "@/hooks/useKhataData";
-import type { AgentPrepareResponse, LedgerProposalRow } from "@/types/khata";
+import type {
+  AgentPrepareResponse,
+  LedgerProposalRow,
+  OutstandingCustomer,
+  CustomerWithPayments,
+} from "@/types/khata";
 
 const SAMPLE_PROMPTS = [
   "Ahmed bhai took 2 bags of flour on udhaar for Rs. 4,500",
@@ -166,7 +171,8 @@ export default function AgentPage() {
               <div>
                 <CardTitle>Natural-Language Khata Entry</CardTitle>
                 <CardDescription>
-                  Write naturally in English or Roman Urdu. Proposals require your approval before saving.
+                  Write naturally in English or Roman Urdu. Proposals require
+                  your approval before saving.
                 </CardDescription>
               </div>
             </div>
@@ -269,14 +275,82 @@ export default function AgentPage() {
                     </div>
                   )}
 
+                {/* Customer directory */}
                 {lastResponse.intent === "customer_list" &&
                   Array.isArray(lastResponse.data) && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {lastResponse.data.map((c) => (
-                        <Badge key={c.id} variant="secondary">
+                        <Badge
+                          key={"id" in c ? c.id : c.customer_id}
+                          variant="secondary"
+                        >
                           {c.name}
                         </Badge>
                       ))}
+                    </div>
+                  )}
+
+                {/* Customers with outstanding balances */}
+                {lastResponse.intent === "customer_outstanding" &&
+                  Array.isArray(lastResponse.data) && (
+                    <div className="space-y-2 pt-2">
+                      {lastResponse.data.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                          Filhal kisi customer ka udhaar baqi nahi hai.
+                        </p>
+                      ) : (
+                        (lastResponse.data as OutstandingCustomer[]).map(
+                          (customer) => (
+                            <div
+                              key={customer.customer_id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2.5"
+                            >
+                              <span className="font-medium">
+                                {customer.name}
+                              </span>
+                              <span className="font-semibold tabular-nums text-amber-700">
+                                {formatPKR(customer.balance)}
+                              </span>
+                            </div>
+                          ),
+                        )
+                      )}
+                    </div>
+                  )}
+
+                {/* Customers who have made payments */}
+                {lastResponse.intent === "recent_payments" &&
+                  Array.isArray(lastResponse.data) && (
+                    <div className="space-y-2 pt-2">
+                      {lastResponse.data.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                          Abhi kisi customer ki adaigi record nahi hui.
+                        </p>
+                      ) : (
+                        (lastResponse.data as CustomerWithPayments[]).map(
+                          (customer) => (
+                            <div
+                              key={customer.customer_id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2.5"
+                            >
+                              <div>
+                                <p className="font-medium">{customer.name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  Kul adaigi: {formatPKR(customer.total_paid)}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {customer.balance > 0
+                                    ? `Abhi ${formatPKR(customer.balance)} baqi hain`
+                                    : customer.balance === 0
+                                      ? "Poora hisaab clear hai"
+                                      : "Advance jama hai"}
+                                </p>
+                              </div>
+                              <Badge variant="success">Adaigi hui</Badge>
+                            </div>
+                          ),
+                        )
+                      )}
                     </div>
                   )}
               </div>
@@ -291,7 +365,8 @@ export default function AgentPage() {
           <div>
             <CardTitle>AI Transaction Proposal Review</CardTitle>
             <CardDescription>
-              Review AI-prepared entries. Nothing enters your ledger until you approve.
+              Review AI-prepared entries. Nothing enters your ledger until you
+              approve.
             </CardDescription>
           </div>
 
@@ -366,9 +441,7 @@ export default function AgentPage() {
                   <Card
                     key={proposal.id}
                     className={
-                      isPending
-                        ? "border-amber-200 bg-amber-50/35"
-                        : "bg-card"
+                      isPending ? "border-amber-200 bg-amber-50/35" : "bg-card"
                     }
                   >
                     <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-3">
@@ -510,7 +583,8 @@ export default function AgentPage() {
                         <Separator />
                         <CardFooter className="pt-2.5 pb-3">
                           <p className="text-[11px] text-muted-foreground">
-                            Approval records the saved proposal; submitted entry values cannot be modified here.
+                            Approval records the saved proposal; submitted entry
+                            values cannot be modified here.
                           </p>
                         </CardFooter>
                       </>

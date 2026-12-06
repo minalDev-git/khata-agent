@@ -83,6 +83,8 @@ export const RequestIntentSchema = z.object({
   intent: z.enum([
     "customer_list",
     "customer_balance",
+    "customer_outstanding",
+    "recent_payments",
     "ledger_entry",
     "general",
   ]),

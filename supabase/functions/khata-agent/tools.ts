@@ -5,7 +5,12 @@ import {
   noArgumentsSchema,
   recordEntriesInputSchema,
 } from "./schemas.ts";
-import { getCustomerBalance, listCustomers } from "./database.ts";
+import {
+  getCustomerBalance,
+  listCustomers,
+  listCustomersWithPayments,
+  listOutstandingBalances,
+} from "./database.ts";
 import type { ProposedRecordEntry } from "../../utils/types.ts";
 
 /**
@@ -21,10 +26,11 @@ export function createKhataTools(
     tool(
       async () => {
         const customers = await listCustomers(supabase, shopId);
-        return JSON.stringify(customers.map(({ id, name, phone }) => ({
+        return JSON.stringify(customers.map(({ id, name, phone, notes }) => ({
           id,
           name,
           phone,
+          notes,
         })));
       },
       {
@@ -49,8 +55,26 @@ export function createKhataTools(
       {
         name: "get_customer_balance",
         description:
-          "Get a customer's current outstanding balance and recent ledger history by exact name. Does not change data.",
+          "Find a customer's current balance and transaction history. Match casual mentions such as 'Faisal bhai' to the saved customer name 'Faisal Store'. This result includes the customer's notes, which should guide any requested reminder tone. If multiple customers match, ask the owner to clarify. Does not change data.",
         schema: customerNameInputSchema,
+      },
+    ),
+    tool(
+      async () => JSON.stringify(await listOutstandingBalances(supabase, shopId)),
+      {
+        name: "list_outstanding_balances",
+        description:
+          "Retrieve ONLY customers with a positive, unsettled udhaar balance (balance greater than zero). Use for questions like 'Kin logo ka udhaar baqi hai?'. Never include settled or advance-balance customers.",
+        schema: noArgumentsSchema,
+      },
+    ),
+    tool(
+      async () => JSON.stringify(await listCustomersWithPayments(supabase, shopId)),
+      {
+        name: "list_customers_with_payments",
+        description:
+          "Retrieve only customers who have at least one recorded payment, with their current balance and last payment date. Use for questions like 'Kin logon ne paise wapas diye?'. Explain whether each customer's balance is still outstanding or settled based on the returned balance.",
+        schema: noArgumentsSchema,
       },
     ),
     tool(
