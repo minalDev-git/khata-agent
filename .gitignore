@@ -31,8 +31,10 @@ server/.env
 *.sln
 *.sw?
 
-.branches/
-.temp/
+# Local Supabase CLI state and scratch snippets
+supabase/.branches/
+supabase/.temp/
+supabase/snippets/
 
 brag-output-2026-12-04-200210/
 chrome-headless-shell
