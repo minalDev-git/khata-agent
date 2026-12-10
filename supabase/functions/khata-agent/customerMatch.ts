@@ -108,6 +108,8 @@ export function matchCustomerMention(
       ) {
         score = 95;
       } else {
+        const allWordsExact = mentionWords.every((word) => core.includes(word));
+
         const allWordsMatch = mentionWords.every((word) =>
           core.some((candidate) =>
             candidate === word ||
@@ -115,7 +117,9 @@ export function matchCustomerMention(
           )
         );
 
-        if (allWordsMatch) {
+        if (allWordsExact) {
+          score = core.length === mentionWords.length ? 95 : 85;
+        } else if (allWordsMatch) {
           score = 80 + mentionWords.length;
         } else if (mentionWords.length === 1 && mentionWords[0].length >= 5) {
           const distances = core.map((candidate) =>
@@ -147,7 +151,9 @@ export function matchCustomerMention(
     .map(({ customer }) => customer);
 
   return {
-    customer: matches.length === 1 ? matches[0] : null,
+    // Automatically select only an exact, unique match.
+    // Partial and fuzzy matches must be confirmed by the shopkeeper.
+    customer: matches.length === 1 && bestScore >= 95 ? matches[0] : null,
     matches,
   };
 }

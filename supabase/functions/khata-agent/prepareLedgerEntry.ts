@@ -54,14 +54,14 @@ export async function handleLedgerEntryPreparation(
         .map(({ entry }) => entry.customer_name),
     ),
   ];
-  const ambiguousMatches = matches.filter(
-    ({ customer, matches: candidates }) => !customer && candidates.length > 1,
+  const confirmationMatches = matches.filter(
+    ({ customer, matches: candidates }) => !customer && candidates.length > 0,
   );
 
-  if (ambiguousMatches.length > 0) {
+  if (confirmationMatches.length > 0) {
     const options = [
       ...new Set(
-        ambiguousMatches.flatMap(({ matches: candidates }) =>
+        confirmationMatches.flatMap(({ matches: candidates }) =>
           candidates.map(({ name }) => name)
         ),
       ),
@@ -71,7 +71,9 @@ export async function handleLedgerEntryPreparation(
         action: "prepare",
         intent: "ledger_entry",
         success: false,
-        message: `In naamon mein se sahi customer kaun hai: ${options.join(", ")}?`,
+        message: `Meherbani karke customer ka sahi record confirm karein: ${
+          options.join(", ")
+        }?`,
         unresolved_customers: options,
       },
       { headers: corsHeaders },
@@ -84,7 +86,9 @@ export async function handleLedgerEntryPreparation(
         action: "prepare",
         intent: "ledger_entry",
         success: false,
-        message: `Yeh customer record mein nahi mila: ${unresolvedNames.join(", ")}. Naam jaanch lein ya pehle customer ka record banayein.`,
+        message: `Yeh customer record mein nahi mila: ${
+          unresolvedNames.join(", ")
+        }. Naam jaanch lein ya pehle customer ka record banayein.`,
         unresolved_customers: unresolvedNames,
         extraction: result.extraction,
       },
@@ -147,7 +151,8 @@ export async function handleLedgerEntryPreparation(
       action: "prepare",
       intent: "ledger_entry",
       success: true,
-      message: `Yeh len-den ki tajweez tayyar hai: ${proposalSummary}. Ledger mein shamil karne se pehle dekh kar manzoor karein.`,
+      message:
+        `Yeh len-den ki tajweez tayyar hai: ${proposalSummary}. Ledger mein shamil karne se pehle dekh kar manzoor karein.`,
       proposalId: proposal.id,
       entries: pendingEntries,
       extraction: result.extraction,

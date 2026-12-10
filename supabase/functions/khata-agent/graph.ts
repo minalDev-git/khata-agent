@@ -18,6 +18,8 @@ import { ToolNode, toolsCondition } from "@langchain/langgraph/prebuilt";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { matchFastIntent } from "./intentMatcher.ts";
+
 import { createKhataTools } from "./tools.ts";
 import {
   AGENT_SYSTEM_PROMPT,
@@ -146,40 +148,11 @@ export async function classifyUserIntent(
   // Simple, unambiguous customer-list requests do not need an LLM call.
   // This keeps the basic CRM operation available even if Gemini is temporarily
   // unreachable from the local Edge Runtime.
-  const normalizedInput = userInput
-    .toLocaleLowerCase()
-    .replace(/[?!.,]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const asksForCustomerList =
-    /\b(all|every)\b.*\bcustomers\b(?!['’])/.test(normalizedInput) ||
-    /\b(show|list|display|view)\b.*\bcustomers\b(?!['’])/.test(
-      normalizedInput,
-    ) ||
-    /\bcustomer list\b/.test(normalizedInput);
 
-  const asksForOutstanding =
-    /\bkin\b/.test(normalizedInput) &&
-    /\b(logo|logon|log)\b/.test(normalizedInput) &&
-    /\b(udhaar|baqaya|baqi|qarz)\b/.test(normalizedInput);
-  const asksForPayments =
-    /\bkin\b/.test(normalizedInput) &&
-    /\b(logo|logon|log)\b/.test(normalizedInput) &&
-    /\b(paise|paisa|adaigi|wapas|wapis|payment)\b/.test(normalizedInput);
+  const fastIntent = matchFastIntent(userInput);
 
-  if (asksForCustomerList) {
-    return {
-      intent: "customer_list" as const,
-      customer_name: null,
-    };
-  }
-
-  if (asksForOutstanding) {
-    return { intent: "customer_outstanding" as const, customer_name: null };
-  }
-
-  if (asksForPayments) {
-    return { intent: "recent_payments" as const, customer_name: null };
+  if (fastIntent) {
+    return fastIntent;
   }
 
   const intentModel = createGeminiModel().withStructuredOutput(
@@ -245,7 +218,9 @@ function createAgentGraph(
 
   // Keep the conversation agent read-only. Ledger proposals are prepared
   // through the dedicated extraction and owner-approval flow.
-  const agentTools = allTools.filter((agentTool) => agentTool.name !== "record_entries");
+  const agentTools = allTools.filter((agentTool) =>
+    agentTool.name !== "record_entries"
+  );
 
   // Bind tools to Gemini.
   const modelWithTools = createGeminiModel().bindTools(
@@ -357,7 +332,8 @@ export async function runKhataAgent(
 
     return {
       success: false,
-      response: "Maazrat, abhi aapki darkhwast poori nahi ho saki. Meherbani karke dobara koshish karein.",
+      response:
+        "Maazrat, abhi aapki darkhwast poori nahi ho saki. Meherbani karke dobara koshish karein.",
       error: error instanceof Error
         ? error.message
         : "Unknown agent execution error.",
