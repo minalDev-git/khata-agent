@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Loader2, Save, Store, UserRound, Phone, Mail } from "lucide-react";
+import { useState } from "react";
+import { Loader2, Mail, Phone, Save, Store, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,60 +10,19 @@ import {
   useShopProfile,
   useUpdateShopProfile,
 } from "@/hooks/useKhataData";
+import type { ShopRecord } from "@/types/khata";
 
 interface SettingsPageProps {
   userEmail: string;
 }
 
+interface ShopProfileFormProps {
+  shop: ShopRecord | null;
+  userEmail: string;
+}
+
 export default function SettingsPage({ userEmail }: SettingsPageProps) {
   const { data: shop, isLoading, error } = useShopProfile();
-  const createMutation = useCreateShopProfile();
-  const updateMutation = useUpdateShopProfile();
-  const isSaving = createMutation.isPending || updateMutation.isPending;
-
-  const [shopName, setShopName] = useState("");
-  const [ownerName, setOwnerName] = useState("");
-  const [phone, setPhone] = useState("");
-
-  useEffect(() => {
-    if (shop) {
-      if (shopName !== (shop.name ?? "")) setShopName(shop.name ?? "");
-      if (ownerName !== (shop.owner_name ?? "")) setOwnerName(shop.owner_name ?? "");
-      if (phone !== (shop.phone ?? "")) setPhone(shop.phone ?? "");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shop]);
-
-  async function handleSave(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    const trimmedShopName = shopName.trim();
-
-    if (!trimmedShopName) {
-      toast.error("Shop name is required.");
-      return;
-    }
-
-    try {
-      const details = {
-        name: trimmedShopName,
-        owner_name: ownerName.trim() || null,
-        phone: phone.trim() || null,
-      };
-
-      if (shop) {
-        await updateMutation.mutateAsync({ shopId: shop.id, updates: details });
-        toast.success("Shop profile updated successfully.");
-      } else {
-        await createMutation.mutateAsync(details);
-        toast.success("Shop created successfully.");
-      }
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to update shop profile.",
-      );
-    }
-  }
 
   if (isLoading) {
     return (
@@ -84,6 +43,52 @@ export default function SettingsPage({ userEmail }: SettingsPageProps) {
         </p>
       </div>
     );
+  }
+
+  const formKey = shop
+    ? JSON.stringify([shop.id, shop.name, shop.owner_name, shop.phone])
+    : "new-shop";
+
+  return <ShopProfileForm key={formKey} shop={shop ?? null} userEmail={userEmail} />;
+}
+
+function ShopProfileForm({ shop, userEmail }: ShopProfileFormProps) {
+  const createMutation = useCreateShopProfile();
+  const updateMutation = useUpdateShopProfile();
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+
+  const [shopName, setShopName] = useState(shop?.name ?? "");
+  const [ownerName, setOwnerName] = useState(shop?.owner_name ?? "");
+  const [phone, setPhone] = useState(shop?.phone ?? "");
+
+  async function handleSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const trimmedShopName = shopName.trim();
+    if (!trimmedShopName) {
+      toast.error("Shop name is required.");
+      return;
+    }
+
+    try {
+      const details = {
+        name: trimmedShopName,
+        owner_name: ownerName.trim() || null,
+        phone: phone.trim() || null,
+      };
+
+      if (shop) {
+        await updateMutation.mutateAsync({ shopId: shop.id, updates: details });
+        toast.success("Shop profile updated successfully.");
+      } else {
+        await createMutation.mutateAsync(details);
+        toast.success("Shop created successfully.");
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to update shop profile.",
+      );
+    }
   }
 
   return (
@@ -109,9 +114,9 @@ export default function SettingsPage({ userEmail }: SettingsPageProps) {
               <Store className="size-5" />
             </div>
             <div>
-          <h3 className="font-semibold">Business Information</h3>
+              <h3 className="font-semibold">Business Information</h3>
               <p className="text-xs text-muted-foreground">
-                Your shop's identity and contact details.
+                Your shop&apos;s identity and contact details.
               </p>
             </div>
           </div>
@@ -124,7 +129,7 @@ export default function SettingsPage({ userEmail }: SettingsPageProps) {
               id="shopName"
               placeholder="e.g. Ahmed General Store"
               value={shopName}
-              onChange={(e) => setShopName(e.target.value)}
+              onChange={(event) => setShopName(event.target.value)}
               required
               maxLength={100}
             />
@@ -139,7 +144,7 @@ export default function SettingsPage({ userEmail }: SettingsPageProps) {
                 className="pl-9"
                 placeholder="Your full name"
                 value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
+                onChange={(event) => setOwnerName(event.target.value)}
                 maxLength={100}
               />
             </div>
@@ -155,7 +160,7 @@ export default function SettingsPage({ userEmail }: SettingsPageProps) {
                 className="pl-9"
                 placeholder="e.g. 923001234567"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(event) => setPhone(event.target.value)}
                 maxLength={20}
               />
             </div>
