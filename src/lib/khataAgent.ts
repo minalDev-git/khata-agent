@@ -1,6 +1,9 @@
 import { supabase } from "./supabase";
 import type { CustomerInput, CustomerRecord } from "../../supabase/utils/types";
-import type { AgentPrepareResponse, ProposalActionResponse } from "@/types/khata";
+import type {
+  AgentPrepareResponse,
+  ProposalActionResponse,
+} from "@/types/khata";
 
 /** Return today's calendar date in the shop's Pakistan time zone. */
 export function getPakistanToday(): string {
@@ -68,7 +71,10 @@ async function invokeKhataAgent<T>(body: Record<string, unknown>): Promise<T> {
       const responseText = await response.text();
       let parsedMessage = responseText;
       try {
-        const parsed = JSON.parse(responseText) as { error?: string; message?: string };
+        const parsed = JSON.parse(responseText) as {
+          error?: string;
+          message?: string;
+        };
         parsedMessage = parsed.error ?? parsed.message ?? responseText;
       } catch {
         // Use raw response text when body is not JSON
@@ -101,7 +107,9 @@ export async function approveProposal(
   });
 
   if (data && data.success === false) {
-    throw new Error(data.error ?? data.message ?? "Could not approve proposal.");
+    throw new Error(
+      data.error ?? data.message ?? "Could not approve proposal.",
+    );
   }
 
   return data;
@@ -123,7 +131,9 @@ export async function rejectProposal(
 }
 
 export async function createCustomer(input: CustomerInput) {
-  const data = await invokeKhataAgent<{ success?: boolean; error?: string; data?: CustomerRecord }>({
+  const data = await invokeKhataAgent<
+    { success?: boolean; error?: string; data?: CustomerRecord }
+  >({
     action: "create_customer",
     ...input,
   });
@@ -139,7 +149,9 @@ export async function updateCustomer(
   customerId: string,
   input: CustomerInput,
 ) {
-  const data = await invokeKhataAgent<{ success?: boolean; error?: string; data?: CustomerRecord }>({
+  const data = await invokeKhataAgent<
+    { success?: boolean; error?: string; data?: CustomerRecord }
+  >({
     action: "update_customer",
     customerId,
     ...input,

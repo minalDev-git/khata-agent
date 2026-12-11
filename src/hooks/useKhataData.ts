@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createShopProfile,
   fetchCustomerBalances,
   fetchLedgerEntries,
   fetchLedgerProposals,
   fetchShopProfile,
-  createShopProfile,
   updateShopProfile,
 } from "@/lib/dashboardApi";
 import {
@@ -104,8 +104,10 @@ export function useLedgerProposals(limit = 30) {
 
 export function useProcessLedgerMessage() {
   const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (message: string) => processLedgerMessage(message),
+
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: khataKeys.proposals() });
     },

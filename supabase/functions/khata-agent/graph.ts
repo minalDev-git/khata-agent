@@ -12,6 +12,8 @@ import { validateExtraction } from "./nodes/validate.ts";
 
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 
+import { extractAgentToolSteps } from "./agentHistory.ts";
+
 import { MessagesAnnotation } from "@langchain/langgraph";
 
 import { ToolNode, toolsCondition } from "@langchain/langgraph/prebuilt";
@@ -280,9 +282,6 @@ export async function runKhataAgent(
       throw new Error("Shop context is required.");
     }
 
-    // Build a graph for this authenticated shop.
-    // This ensures tools always use the correct
-    // Supabase client and shop context.
     const agentGraph = createAgentGraph(
       supabase,
       shopId,
@@ -290,13 +289,9 @@ export async function runKhataAgent(
 
     const result = await agentGraph.invoke(
       {
-        messages: [
-          new HumanMessage(userInput),
-        ],
+        messages: [new HumanMessage(userInput)],
       },
       {
-        // Limits graph execution and prevents
-        // an indefinitely repeating agent/tool loop.
         recursionLimit: 12,
       },
     );
@@ -326,6 +321,7 @@ export async function runKhataAgent(
     return {
       success: true,
       response,
+      toolSteps: extractAgentToolSteps(result.messages),
     };
   } catch (error) {
     console.error("Khata agent execution error:", error);
@@ -337,6 +333,7 @@ export async function runKhataAgent(
       error: error instanceof Error
         ? error.message
         : "Unknown agent execution error.",
+      toolSteps: [],
     };
   }
 }

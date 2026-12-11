@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { corsHeaders } from "../_shared/cors.ts";
-import { handleCustomerAction, type CustomerAction } from "./customerActions.ts";
+import {
+  type CustomerAction,
+  handleCustomerAction,
+} from "./customerActions.ts";
 import { handleProposalAction } from "./proposals.ts";
 import { resolveShop } from "./database.ts";
 import { handlePrepareRequest } from "./prepareRequest.ts";
